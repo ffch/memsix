@@ -49,12 +49,12 @@ public class MemSixMysqlConfig extends MemSixConfig{
             return this;
         }
 
-        public Builder llmConfig(ChatModelConfig chatModelConfig) {
+        public Builder chatModelConfig(ChatModelConfig chatModelConfig) {
             this.chatModelConfig = chatModelConfig;
             return this;
         }
 
-        public Builder vectorConfig(EmbedModelConfig embedModelConfig) {
+        public Builder embedModelConfig(EmbedModelConfig embedModelConfig) {
             this.embedModelConfig = embedModelConfig;
             return this;
         }

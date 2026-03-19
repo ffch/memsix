@@ -179,9 +179,13 @@ public class MysqlBasedMemLongTermMemory extends AbstractMemLongTermMemory {
 
     @Override
     public MemoryRecordCallBack record(List<Msg> messages) {
-        AsyncTemplate.submitTask(() -> {;
-            compactAndSwapSummary(messages);
-            compactAndSwapDaily(messages);
+        AsyncTemplate.submitTask(() -> {
+            try {
+                compactAndSwapSummary(messages);
+                compactAndSwapDaily(messages);
+            } catch (Throwable e) {
+                log.error("长期记忆记录失败", e);
+            }
         });
         return new MemoryRecordCallBack();
     }
@@ -201,8 +205,9 @@ public class MysqlBasedMemLongTermMemory extends AbstractMemLongTermMemory {
                     .name(workspaceId + "的长期记忆助理")
                     .sysPrompt(sysPrompt)
                     .model(OpenAIChatModel.builder()
-                            .apiKey(memSixMysqlConfig.getChatModelConfig().getLlmApiKey())
-                            .baseUrl(memSixMysqlConfig.getChatModelConfig().getLlmUrl())
+                            .apiKey(memSixMysqlConfig.getChatModelConfig().getApiKey())
+                            .baseUrl(memSixMysqlConfig.getChatModelConfig().getBaseUrl())
+                            .endpointPath(memSixMysqlConfig.getChatModelConfig().getEndpointPath())
                             .generateOptions(GenerateOptions.builder()
                                     .temperature(memSixMysqlConfig.getChatModelConfig().getTemperature())
                                     .additionalHeaders(memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
@@ -251,8 +256,9 @@ public class MysqlBasedMemLongTermMemory extends AbstractMemLongTermMemory {
                     .name(workspaceId + "的长期记忆助理")
                     .sysPrompt(sysPrompt)
                     .model(OpenAIChatModel.builder()
-                            .apiKey(memSixMysqlConfig.getChatModelConfig().getLlmApiKey())
-                            .baseUrl(memSixMysqlConfig.getChatModelConfig().getLlmUrl())
+                            .apiKey(memSixMysqlConfig.getChatModelConfig().getApiKey())
+                            .baseUrl(memSixMysqlConfig.getChatModelConfig().getBaseUrl())
+                            .endpointPath(memSixMysqlConfig.getChatModelConfig().getEndpointPath())
                             .generateOptions(GenerateOptions.builder()
                                     .temperature(memSixMysqlConfig.getChatModelConfig().getTemperature())
                                     .additionalHeaders(memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())

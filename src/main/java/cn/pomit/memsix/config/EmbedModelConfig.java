@@ -6,27 +6,34 @@ import java.util.Map;
 
 @Data
 public class EmbedModelConfig {
-    private String embeddingsUrl;
-    private String embeddingsApiKey;
+    private String baseUrl;
+    private String endpointPath = "/v1/embeddings";
+    private String apiKey;
     private Map<String, String> additionalHeaders;
-    private String embeddingsModelName;
+    private String modelName;
 
     public static EmbedModelConfig.Builder builder(){
         return new EmbedModelConfig.Builder();
     }
     public static class Builder {
-        private String embeddingsUrl;
-        private String embeddingsApiKey;
+        private String baseUrl;
+        private String endpointPath = "/v1/embeddings";
+        private String apiKey;
         private Map<String, String> additionalHeaders;
-        private String embeddingsModelName;
+        private String modelName;
 
-        public Builder embeddingsUrl(String embeddingsUrl) {
-            this.embeddingsUrl = embeddingsUrl;
+        public Builder baseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
             return this;
         }
 
-        public Builder embeddingsApiKey(String embeddingsApiKey) {
-            this.embeddingsApiKey = embeddingsApiKey;
+        public Builder endpointPath(String endpointPath) {
+            this.endpointPath = endpointPath;
+            return this;
+        }
+
+        public Builder apiKey(String apiKey) {
+            this.apiKey = apiKey;
             return this;
         }
 
@@ -35,17 +42,18 @@ public class EmbedModelConfig {
             return this;
         }
 
-        public Builder embeddingsModelName(String embeddingsModelName) {
-            this.embeddingsModelName = embeddingsModelName;
+        public Builder modelName(String modelName) {
+            this.modelName = modelName;
             return this;
         }
 
         public EmbedModelConfig build() {
             EmbedModelConfig embedModelConfig = new EmbedModelConfig();
-            embedModelConfig.setEmbeddingsUrl(this.embeddingsUrl);
-            embedModelConfig.setEmbeddingsApiKey(this.embeddingsApiKey);
+            embedModelConfig.setBaseUrl(this.baseUrl);
+            embedModelConfig.setEndpointPath(this.endpointPath);
+            embedModelConfig.setApiKey(this.apiKey);
             embedModelConfig.setAdditionalHeaders(this.additionalHeaders);
-            embedModelConfig.setEmbeddingsModelName(this.embeddingsModelName);
+            embedModelConfig.setModelName(this.modelName);
             return embedModelConfig;
         }
     }

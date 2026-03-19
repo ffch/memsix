@@ -22,15 +22,23 @@ public abstract class AbstractMemLongTermMemory implements MemSixLongTermMemory 
         HttpTransport transport = HttpTransportFactory.getDefault();
         JSONObject requestBody = new JSONObject();
         requestBody.put("input", List.of(text));
-        requestBody.put("model", memSixConfig.getEmbedModelConfig().getEmbeddingsModelName());
+        requestBody.put("model", memSixConfig.getEmbedModelConfig().getModelName());
         Map<String, String> headers = new HashMap<>();
-        headers.put("Authorization", "Bearer " + memSixConfig.getEmbedModelConfig().getEmbeddingsApiKey());
+        headers.put("Authorization", "Bearer " + memSixConfig.getEmbedModelConfig().getApiKey());
         if (memSixConfig.getEmbedModelConfig().getAdditionalHeaders() != null){
             headers.putAll(memSixConfig.getEmbedModelConfig().getAdditionalHeaders());
         }
+        String embedUrl = memSixConfig.getEmbedModelConfig().getBaseUrl();
+        if (embedUrl.endsWith("/")) {
+            embedUrl = embedUrl.substring(0, embedUrl.length() - 1);
+        }
+        if (!memSixConfig.getEmbedModelConfig().getEndpointPath().startsWith("/")) {
+            embedUrl += "/";
+        }
+        embedUrl += memSixConfig.getEmbedModelConfig().getEndpointPath();
         HttpRequest request =
                 HttpRequest.builder()
-                        .url(memSixConfig.getEmbedModelConfig().getEmbeddingsUrl())
+                        .url(embedUrl)
                         .method("POST")
                         .headers(headers)
                         .body(requestBody.toString())

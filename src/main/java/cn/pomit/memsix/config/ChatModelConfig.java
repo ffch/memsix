@@ -1,13 +1,15 @@
 package cn.pomit.memsix.config;
 
 import lombok.Data;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.Map;
 
 @Data
 public class ChatModelConfig {
-    private String llmUrl;
-    private String llmApiKey;
+    private String baseUrl;
+    private String endpointPath = "/v1/chat/completions";
+    private String apiKey;
     private Map<String, String> additionalHeaders;
     private Double temperature = 0.7;
     private String modelName;
@@ -15,19 +17,25 @@ public class ChatModelConfig {
         return new Builder();
     }
     public static class Builder {
-        private String llmUrl;
-        private String llmApiKey;
+        private String baseUrl;
+        private String endpointPath = "/v1/chat/completions";
+        private String apiKey;
         private Map<String, String> additionalHeaders;
         private Double temperature = 0.7;
         private String modelName;
 
-        public Builder llmUrl(String llmUrl) {
-            this.llmUrl = llmUrl;
+        public Builder baseUrl(String llmUrl) {
+            this.baseUrl = llmUrl;
             return this;
         }
 
-        public Builder llmApiKey(String llmApiKey) {
-            this.llmApiKey = llmApiKey;
+        public Builder endpointPath(String endpointPath) {
+            this.endpointPath = endpointPath;
+            return this;
+        }
+
+        public Builder apiKey(String llmApiKey) {
+            this.apiKey = llmApiKey;
             return this;
         }
 
@@ -48,8 +56,9 @@ public class ChatModelConfig {
 
         public ChatModelConfig build() {
             ChatModelConfig chatModelConfig = new ChatModelConfig();
-            chatModelConfig.setLlmUrl(this.llmUrl);
-            chatModelConfig.setLlmApiKey(this.llmApiKey);
+            chatModelConfig.setBaseUrl(this.baseUrl);
+            chatModelConfig.setApiKey(this.apiKey);
+            chatModelConfig.setEndpointPath(this.endpointPath);
             chatModelConfig.setAdditionalHeaders(this.additionalHeaders);
             chatModelConfig.setTemperature(this.temperature);
             chatModelConfig.setModelName(this.modelName);

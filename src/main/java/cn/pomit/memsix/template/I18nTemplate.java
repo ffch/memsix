@@ -1,12 +1,14 @@
 package cn.pomit.memsix.template;
 
 import cn.pomit.memsix.enums.LanguageTag;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
+@Slf4j
 public class I18nTemplate {
     private static Map<LanguageTag, Map<String, String>> templates = Map.of(
             LanguageTag.ZH_CN, Map.of(
@@ -50,9 +52,10 @@ public class I18nTemplate {
      * @return
      */
     private static String getTemplateFromFile(LanguageTag language, String templateFileKey) {
-        String filePath = String.format("/prompts/%s/%s.txt", language.toString(), templateFileKey);
+        String filePath = String.format("/prompts/%s/%s.txt", language.getCode(), templateFileKey);
         try (InputStream inputStream = I18nTemplate.class.getResourceAsStream(filePath)) {
             if (inputStream == null) {
+                log.error("Template file not found at path: {}", filePath);
                 throw new RuntimeException("Template file not found at path: " + filePath);
             }
             // 直接将输入流的所有字节读入字节数组
@@ -60,6 +63,7 @@ public class I18nTemplate {
             // 使用UTF-8编码将字节数组转换为字符串
             return new String(allBytes, StandardCharsets.UTF_8);
         } catch (IOException e) {
+            log.error("Failed to read template file: {}. Error: {}", filePath, e.getMessage());
             throw new RuntimeException("Failed to read template file: " + filePath, e);
         }
     }

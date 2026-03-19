@@ -269,9 +269,13 @@ public class FileBasedMemLongTermMemory extends AbstractMemLongTermMemory {
 
     @Override
     public MemoryRecordCallBack record(List<Msg> messages) {
-        AsyncTemplate.submitTask(() -> {;
-            compactAndSwapSummary(messages);
-            compactAndSwapDaily(messages);
+        AsyncTemplate.submitTask(() -> {
+            try {
+                compactAndSwapSummary(messages);
+                compactAndSwapDaily(messages);
+            } catch (Throwable e) {
+                log.error("长期记忆记录失败", e);
+            }
         });
         return new MemoryRecordCallBack();
     }
@@ -295,8 +299,9 @@ public class FileBasedMemLongTermMemory extends AbstractMemLongTermMemory {
                     .name(workspaceId + "的长期记忆助理")
                     .sysPrompt(sysPrompt)
                     .model(OpenAIChatModel.builder()
-                            .apiKey(memSixFileConfig.getChatModelConfig().getLlmApiKey())
-                            .baseUrl(memSixFileConfig.getChatModelConfig().getLlmUrl())
+                            .apiKey(memSixFileConfig.getChatModelConfig().getApiKey())
+                            .baseUrl(memSixFileConfig.getChatModelConfig().getBaseUrl())
+                            .endpointPath(memSixFileConfig.getChatModelConfig().getEndpointPath())
                             .generateOptions(GenerateOptions.builder()
                                     .temperature(memSixFileConfig.getChatModelConfig().getTemperature())
                                     .additionalHeaders(memSixFileConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixFileConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
@@ -309,7 +314,7 @@ public class FileBasedMemLongTermMemory extends AbstractMemLongTermMemory {
                     .build();
             Msg response = agent.call(messages).block();
             return response.getTextContent();
-        } catch (IOException e) {
+        } catch (Exception e) {
             log.error("读取主内存文件失败", e);
             return "";
         }
@@ -333,8 +338,9 @@ public class FileBasedMemLongTermMemory extends AbstractMemLongTermMemory {
                     .name(workspaceId + "的长期记忆助理")
                     .sysPrompt(sysPrompt)
                     .model(OpenAIChatModel.builder()
-                            .apiKey(memSixFileConfig.getChatModelConfig().getLlmApiKey())
-                            .baseUrl(memSixFileConfig.getChatModelConfig().getLlmUrl())
+                            .apiKey(memSixFileConfig.getChatModelConfig().getApiKey())
+                            .baseUrl(memSixFileConfig.getChatModelConfig().getBaseUrl())
+                            .endpointPath(memSixFileConfig.getChatModelConfig().getEndpointPath())
                             .generateOptions(GenerateOptions.builder()
                                     .temperature(memSixFileConfig.getChatModelConfig().getTemperature())
                                     .additionalHeaders(memSixFileConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixFileConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
@@ -347,7 +353,7 @@ public class FileBasedMemLongTermMemory extends AbstractMemLongTermMemory {
                     .build();
             Msg response = agent.call(messages).block();
             return response.getTextContent();
-        } catch (IOException e) {
+        } catch (Exception e) {
             log.error("读取主内存文件失败", e);
             return "";
         }
