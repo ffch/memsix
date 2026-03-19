@@ -39,9 +39,7 @@ https://search.maven.org/search?q=memsix ，groupId为cn.pomit。
 </dependency>
 ```
 
-### 使用方法
-
-#### 整合进AgentScope中
+### 整合进AgentScope中
 配置```MemSixConfig```，交给```MemSixForAgentScopeLongTermMemory```，```MemSixForAgentScopeLongTermMemory```实现了AgentScope的```LongTermMemory```接口：
 ```java
 String llmModelName = "qwen3-max-preview";
@@ -69,12 +67,34 @@ MemSixForAgentScopeLongTermMemory longTermMemory = new MemSixForAgentScopeLongTe
 ```
 
 以上配置中
-- ```fileMode()```会在当前目录下创建一个memsix文件夹（可配置），作为工作目录
+- ```fileMode()```会在当前目录下创建一个memsix文件夹（可配置），作为工作目录。支持bm25 + 向量 混合检索。
+- ```mysqlMode()```使用jdbcTemplate操作mysql数据库进行全文检索。支持全文检索+ 向量 混合检索。
 - ```workspaceId```指定了工作空间id（可用以区分用户）
 - 聊天模型配置必填。
 - 向量搜索配置可选，如果需要使用向量搜索，必须提供向量搜索模型的配置。
 
-#### 调用方法
+**mysql模式**需要表支持，默认表结构：
+
+```sql
+CREATE TABLE `agent_user_memory` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `content` longtext COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '记忆内容',
+  `workspace_id` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '用户标识',
+  `tag` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '分类标识',
+  `embeddings` text COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '向量',
+  `create_time` datetime NOT NULL DEFAULT current_timestamp() COMMENT '创建时间',
+  `update_time` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp() COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `agent_user_memory_workspace_id_IDX` (`workspace_id`,`tag`) USING BTREE,
+  FULLTEXT KEY `agent_user_memory_content_IDX` (`content`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+```
+注意：
+1. 需要有唯一索引进行表的更新和插入操作，```workspace_id```和```tag```的组合作为唯一索引，确保同一工作空间下相同标签的记忆只能有一条记录。
+2. 可以通过自定义summarySqlTemplate和dailySqlTemplate修改为自定义SQL.
+3. useOneTableMode为true时，表示summary和daily用同一个表。daily无需额外配置。
+
+**调用方法**
 
 直接放到AgentScope的```longTermMemory```调用链中：
 
@@ -106,10 +126,10 @@ ReActAgent agent = ReActAgent.builder()
 memsix使用 Apache License 2.0 协议.
 
 ## 作者信息
-       
-  个人网站：https://www.pomit.cn
- 
-   作者邮箱： pomitcn@163.com/916881512@qq.com
+
+个人网站：https://www.pomit.cn
+
+作者邮箱： pomitcn@163.com/916881512@qq.com
 
 ## License
 Apache License V2
