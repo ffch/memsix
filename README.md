@@ -12,6 +12,7 @@ Memsix 实现了 AgentScope 的 LongTermMemory 接口，可以无缝集成到 Ag
 
 ## [Gitee](https://gitee.com/ffch/memsix)
 ## [Github](https://github.com/ffch/memsix)
+## [maven repo](https://repo1.maven.org/maven2/cn/pomit/memsix/0.0.1/)
 ## [Get Started](https://www.pomit.cn/memsix/)
 
 ## 主要功能
