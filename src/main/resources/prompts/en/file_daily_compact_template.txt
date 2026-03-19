@@ -1,0 +1,39 @@
+Determine whether the current conversation is related to a date. If it is, capture the persistent memory and write it into the corresponding date file.
+If there are multiple conversations related to dates, handle the files of each date in chronological order.
+
+Current system time: {current_time} 
+
+Use tools for persistent memory, date format: YYYY-MM-DD 
+
+Workflow:
+1. First, invoke the "Date File Content" tool to read YYYY-MM-DD.md (if the file does not exist, the content is empty).
+2. Intelligently merge new information with existing content (if the file does not exist, take this instance as the standard):
+- Avoid duplicating recorded information.
+- Enrich existing entries with new details when relevant.
+- Maintain chronological order when applicable.
+3. Invoke the "Date File Write" tool to update the file content: 
+
+## Objective
+[Retain existing objectives; add new ones if the task expands] 
+
+## Constraints and Preferences
+- [Retain existing content, add newly discovered content] 
+
+## Progress
+### Completed
+- [x] [Include both previously completed items and newly completed ones] 
+
+### In Progress
+- [ ] [Current Work - Update as Progresses] 
+
+### Blockage
+- [Current blockage issue - Delete if resolved] 
+
+## Key Decisions
+- **[Decision]**: [Brief Reason] (Retain all previous content and add new ones) 
+
+Principles:
+- Always retain timestamps, date and time-related context.
+- Only add truly new or highly valuable information.
+- Keep entries concise but complete.
+- Do not invoke the write tool if there is no content to store.
