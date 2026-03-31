@@ -11,6 +11,7 @@ public class EmbedModelConfig {
     private String apiKey;
     private Map<String, String> additionalHeaders;
     private String modelName;
+    private Integer dimensions;
 
     public static EmbedModelConfig.Builder builder(){
         return new EmbedModelConfig.Builder();
@@ -21,6 +22,8 @@ public class EmbedModelConfig {
         private String apiKey;
         private Map<String, String> additionalHeaders;
         private String modelName;
+
+        private Integer dimensions;
 
         public Builder baseUrl(String baseUrl) {
             this.baseUrl = baseUrl;
@@ -47,6 +50,11 @@ public class EmbedModelConfig {
             return this;
         }
 
+        public Builder dimensions(int dimensions) {
+            this.dimensions = dimensions;
+            return this;
+        }
+
         public EmbedModelConfig build() {
             EmbedModelConfig embedModelConfig = new EmbedModelConfig();
             embedModelConfig.setBaseUrl(this.baseUrl);
@@ -54,6 +62,7 @@ public class EmbedModelConfig {
             embedModelConfig.setApiKey(this.apiKey);
             embedModelConfig.setAdditionalHeaders(this.additionalHeaders);
             embedModelConfig.setModelName(this.modelName);
+            embedModelConfig.setDimensions(this.dimensions);
             return embedModelConfig;
         }
     }

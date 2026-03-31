@@ -6,7 +6,7 @@ import io.agentscope.core.message.Msg;
 
 import java.util.List;
 
-public interface MemSixLongTermMemory {
+public interface MemSixLongTermMemory extends AutoCloseable{
 
     List<MemoryMessage> retrieve(String query);
 

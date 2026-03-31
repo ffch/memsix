@@ -302,4 +302,8 @@ public class MysqlBasedMemLongTermMemory extends AbstractMemLongTermMemory {
         return tokens;
     }
 
+    @Override
+    public void close() throws Exception {
+
+    }
 }

@@ -4,7 +4,7 @@ public enum StoreMode {
     // 文件 MYSQL 向量库
     FILE("FILE", "基于文件的工作模式"),
     MYSQL("MYSQL", "基于MySQL数据库的工作模式"),
-    VECTOR("VECTOR", "基于向量数据库的工作模式");
+    ELASTICSEARCH("elasticsearch", "基于elasticsearch向量库的工作模式");
 
     private String name;
     private String description;

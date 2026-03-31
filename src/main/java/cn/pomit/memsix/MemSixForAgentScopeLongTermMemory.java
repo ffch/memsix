@@ -1,12 +1,14 @@
 package cn.pomit.memsix;
 
 import cn.pomit.memsix.config.MemSixConfig;
+import cn.pomit.memsix.config.MemSixElasticsearchConfig;
 import cn.pomit.memsix.config.MemSixFileConfig;
 import cn.pomit.memsix.config.MemSixMysqlConfig;
 import cn.pomit.memsix.enums.StoreMode;
 import cn.pomit.memsix.memory.file.FileBasedMemLongTermMemory;
 import cn.pomit.memsix.memory.mysql.MysqlBasedMemLongTermMemory;
 import cn.pomit.memsix.memory.MemSixLongTermMemory;
+import cn.pomit.memsix.memory.vector.ElasticsearchLongTermMemory;
 import cn.pomit.memsix.message.MemoryMessage;
 import io.agentscope.core.memory.LongTermMemory;
 import io.agentscope.core.message.Msg;
@@ -33,6 +35,12 @@ public class MemSixForAgentScopeLongTermMemory implements LongTermMemory {
                 this.memSixLongTermMemory = new MysqlBasedMemLongTermMemory(mysqlConfig);
             } else {
                 throw new IllegalArgumentException("Expected MYSQL store mode");
+            }
+        } else if(config.getStoreMode() == StoreMode.ELASTICSEARCH){
+            if (config instanceof MemSixElasticsearchConfig elasticsearchMemSixConfig) {
+                this.memSixLongTermMemory = new ElasticsearchLongTermMemory(elasticsearchMemSixConfig);
+            } else {
+                throw new IllegalArgumentException("Expected es store mode");
             }
         } else {
             throw new IllegalArgumentException("Unsupported store mode: " + memSixConfig.getStoreMode());

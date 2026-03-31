@@ -359,4 +359,10 @@ public class FileBasedMemLongTermMemory extends AbstractMemLongTermMemory {
         }
     }
 
+    @Override
+    public void close() throws Exception {
+        if (ramDir != null) {
+            ramDir.close();
+        }
+    }
 }

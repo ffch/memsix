@@ -13,6 +13,7 @@ import java.util.Map;
 @Slf4j
 public abstract class AbstractMemLongTermMemory implements MemSixLongTermMemory {
     private MemSixConfig memSixConfig;
+    public static String SUMMARY_TAG = "summary";
 
     public AbstractMemLongTermMemory(MemSixConfig memSixConfig) {
         this.memSixConfig = memSixConfig;
