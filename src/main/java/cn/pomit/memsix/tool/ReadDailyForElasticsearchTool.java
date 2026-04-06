@@ -59,6 +59,7 @@ public class ReadDailyForElasticsearchTool implements AgentTool {
             if (latestSummaryHit.source() != null) {
                 content = latestSummaryHit.source().getContent();
             }
+            memLongTermMemory.getDailyDocMap().put(date, latestSummaryHit.id());
         }
         return Mono.just(ToolResultBlock.text(content));
     }

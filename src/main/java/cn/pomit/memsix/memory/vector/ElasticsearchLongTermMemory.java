@@ -26,6 +26,7 @@ import io.agentscope.core.ReActAgent;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.model.OpenAIChatModel;
+import io.agentscope.core.tool.AgentTool;
 import io.agentscope.core.tool.Toolkit;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
@@ -51,6 +52,10 @@ public class ElasticsearchLongTermMemory extends AbstractMemLongTermMemory {
     private final String indexName;
     private final String workspaceId;
 
+    private String summaryDocId;
+
+    private Map<String, String> dailyDocMap = new HashMap<>();
+
     private final MemSixElasticsearchConfig memSixElasticsearchConfig;
 
     /**
@@ -63,6 +68,7 @@ public class ElasticsearchLongTermMemory extends AbstractMemLongTermMemory {
         this.indexName = memSixElasticsearchConfig.getIndexName();
         this.memSixElasticsearchConfig = memSixElasticsearchConfig;
         this.workspaceId = memSixElasticsearchConfig.getWorkspaceId();
+        this.summaryDocId = null;
         ElasticsearchTransportConfig rest5ClientTransport = new ElasticsearchTransportConfig.Builder()
                 .hosts(memSixElasticsearchConfig.getHosts().stream()
                         .map(uri -> {
@@ -191,12 +197,6 @@ public class ElasticsearchLongTermMemory extends AbstractMemLongTermMemory {
         }
     }
 
-    /**
-     * 实现 record 方法，对应 Python 中的 insert。
-     *
-     * @param messages 要记录的消息列表
-     * @return 回调对象
-     */
     @Override
     public MemoryRecordCallBack record(List<Msg> messages) {
         AsyncTemplate.submitTask(() -> {
@@ -207,84 +207,31 @@ public class ElasticsearchLongTermMemory extends AbstractMemLongTermMemory {
         return new MemoryRecordCallBack();
     }
 
-    private String compactAndSwapDaily(List<Msg> messages) {
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        try {
-            String sysPrompt = StTemplate.render(I18nTemplate.getTemplate(memSixElasticsearchConfig.getLanguageTag(), "fileDailyCompactTemplate"), Map.of(
-                    "current_time", time
-            ));
-            Toolkit toolkit = new Toolkit();
-            UpdateDailyForElasticsearchTool updateSummaryTool = new UpdateDailyForElasticsearchTool(this);
-            ReadDailyForElasticsearchTool readDailyForFileTool = new ReadDailyForElasticsearchTool(this);
-            toolkit.registerTool(updateSummaryTool);
-            toolkit.registerTool(readDailyForFileTool);
-            ReActAgent agent = ReActAgent.builder()
-                    .name(memSixElasticsearchConfig.getWorkspaceId() + "的长期记忆助理")
-                    .sysPrompt(sysPrompt)
-                    .model(OpenAIChatModel.builder()
-                            .apiKey(memSixElasticsearchConfig.getChatModelConfig().getApiKey())
-                            .baseUrl(memSixElasticsearchConfig.getChatModelConfig().getBaseUrl())
-                            .generateOptions(GenerateOptions.builder()
-                                    .temperature(memSixElasticsearchConfig.getChatModelConfig().getTemperature())
-                                    .additionalHeaders(memSixElasticsearchConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixElasticsearchConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
-                                    .build())
-                            .stream(true)
-                            .modelName(memSixElasticsearchConfig.getChatModelConfig().getModelName())
-                            .build())
-                    .maxIters(10)
-                    .toolkit(toolkit)
-                    .build();
-            Msg response = agent.call(messages).block();
-            return response.getTextContent();
-        } catch (Exception e) {
-            log.error("记忆写数据库失败", e);
-            return "";
+    @Override
+    protected String previousSummaryMemory() throws Exception {
+        Hit<ElasticsearchVectorDocument> latestSummaryHit = findLatestDocumentByTag(SUMMARY_TAG);
+        // 1. 从 Elasticsearch 读取旧的主记忆
+        String previousMemory = "";
+        if (latestSummaryHit != null) {
+            if (latestSummaryHit.source() != null) {
+                previousMemory = latestSummaryHit.source().getContent();
+            }
+            summaryDocId = latestSummaryHit.id(); // **获取到 _id**
         }
+        return previousMemory;
     }
 
-    private String compactAndSwapSummary(List<Msg> messages) {
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        try {
-            Hit<ElasticsearchVectorDocument> latestSummaryHit = findLatestDocumentByTag(SUMMARY_TAG);
-            // 1. 从 Elasticsearch 读取旧的主记忆
-            String previousMemory = "";
-            String existingDocId = null; // **关键：获取内置 _id**
+    @Override
+    protected List<AgentTool> updateSummaryTools() {
+        UpdateSummaryForElasticsearchTool updateSummaryTool = new UpdateSummaryForElasticsearchTool(this);
+        return List.of(updateSummaryTool);
+    }
 
-            if (latestSummaryHit != null) {
-                if (latestSummaryHit.source() != null) {
-                    previousMemory = latestSummaryHit.source().getContent();
-                }
-                existingDocId = latestSummaryHit.id(); // **获取到 _id**
-            }
-            String sysPrompt = StTemplate.render(I18nTemplate.getTemplate(memSixElasticsearchConfig.getLanguageTag(), "fileCompactTemplate"), Map.of(
-                    "current_time", time, "previous_memory", previousMemory
-            ));
-            Toolkit toolkit = new Toolkit();
-            // 注册数据库更新工具
-            UpdateSummaryForElasticsearchTool updateSummaryTool = new UpdateSummaryForElasticsearchTool(this, existingDocId);
-            toolkit.registerTool(updateSummaryTool);
-            ReActAgent agent = ReActAgent.builder()
-                    .name(memSixElasticsearchConfig.getWorkspaceId() + "的长期记忆助理")
-                    .sysPrompt(sysPrompt)
-                    .model(OpenAIChatModel.builder()
-                            .apiKey(memSixElasticsearchConfig.getChatModelConfig().getApiKey())
-                            .baseUrl(memSixElasticsearchConfig.getChatModelConfig().getBaseUrl())
-                            .generateOptions(GenerateOptions.builder()
-                                    .temperature(memSixElasticsearchConfig.getChatModelConfig().getTemperature())
-                                    .additionalHeaders(memSixElasticsearchConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixElasticsearchConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
-                                    .build())
-                            .stream(true)
-                            .modelName(memSixElasticsearchConfig.getChatModelConfig().getModelName())
-                            .build())
-                    .maxIters(2)
-                    .toolkit(toolkit)
-                    .build();
-            Msg response = agent.call(messages).block();
-            return response.getTextContent();
-        } catch (Exception e) {
-            log.error("记忆写数据库失败", e);
-            return "";
-        }
+    @Override
+    protected List<AgentTool> updateDailyTools() {
+        UpdateDailyForElasticsearchTool updateSummaryTool = new UpdateDailyForElasticsearchTool(this);
+        ReadDailyForElasticsearchTool readDailyForFileTool = new ReadDailyForElasticsearchTool(this);
+        return List.of(updateSummaryTool, readDailyForFileTool);
     }
 
     /**
@@ -297,7 +244,7 @@ public class ElasticsearchLongTermMemory extends AbstractMemLongTermMemory {
                             .query(q -> q
                                     .bool(b -> b
                                             .filter(
-                                                    f -> f.term(t -> t.field("workspaceId").value(this.workspaceId))
+                                                    f -> f.term(t -> t.field("workspace_id").value(this.workspaceId))
                                             )
                                             .filter(f -> f.term(t -> t.field("tag").value(tag))
                                             )
@@ -347,5 +294,13 @@ public class ElasticsearchLongTermMemory extends AbstractMemLongTermMemory {
 
     public String getWorkspaceId() {
         return workspaceId;
+    }
+
+    public String getSummaryDocId() {
+        return summaryDocId;
+    }
+
+    public Map<String, String> getDailyDocMap() {
+        return dailyDocMap;
     }
 }

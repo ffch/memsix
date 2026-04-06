@@ -64,12 +64,13 @@ public class UpdateDailyForElasticsearchTool implements AgentTool {
         String markdown = (String) param.getInput().get("markdown");
         String date = (String) param.getInput().get("date");
         try {
-            Hit<ElasticsearchVectorDocument> latestSummaryHit = memLongTermMemory.findLatestDocumentByTag(date);
-            String docId;
-            if (latestSummaryHit != null) {
-                docId = latestSummaryHit.id();
-            } else {
-                docId = null;
+            String docId = memLongTermMemory.getDailyDocMap().get(date);
+            if (docId == null) {
+                Hit<ElasticsearchVectorDocument> latestSummaryHit = memLongTermMemory.findLatestDocumentByTag(date);
+                if (latestSummaryHit != null) {
+                    docId = latestSummaryHit.id();
+                    memLongTermMemory.getDailyDocMap().put(date, docId);
+                }
             }
             List<Float> vector = memLongTermMemory.getEmbedding(markdown);
 
@@ -80,9 +81,10 @@ public class UpdateDailyForElasticsearchTool implements AgentTool {
             doc.setVector(vector);
             doc.setMetadata(Map.of("updated_at", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))));
 
+            String finalDocId = docId;
             memLongTermMemory.getClient().index(i -> i
                     .index(memLongTermMemory.getIndexName())
-                    .id(docId)
+                    .id(finalDocId)
                     .document(doc)
                     .refresh(Refresh.True)
             );

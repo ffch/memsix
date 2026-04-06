@@ -20,11 +20,9 @@ import java.util.Map;
 @Slf4j
 public class UpdateSummaryForElasticsearchTool implements AgentTool {
     private ElasticsearchLongTermMemory memLongTermMemory;
-    private String docId;
 
-    public UpdateSummaryForElasticsearchTool(ElasticsearchLongTermMemory memLongTermMemory, String docId) {
+    public UpdateSummaryForElasticsearchTool(ElasticsearchLongTermMemory memLongTermMemory) {
         this.memLongTermMemory = memLongTermMemory;
-        this.docId = docId;
     }
 
     @Override
@@ -71,11 +69,12 @@ public class UpdateSummaryForElasticsearchTool implements AgentTool {
 
             memLongTermMemory.getClient().index(i -> i
                     .index(memLongTermMemory.getIndexName())
-                    .id(docId)
+                    .id(memLongTermMemory.getSummaryDocId())
                     .document(doc)
                     .refresh(Refresh.True)
             );
-            log.info("Successfully upserted document [ID: {}] with tag [{}] for workspace [{}].", docId, AbstractMemLongTermMemory.SUMMARY_TAG, memLongTermMemory.getWorkspaceId());
+            log.info("Successfully upserted document [ID: {}] with tag [{}] for workspace [{}].", memLongTermMemory.getSummaryDocId(),
+                    AbstractMemLongTermMemory.SUMMARY_TAG, memLongTermMemory.getWorkspaceId());
         } catch (Exception e) {
             log.error("Failed to write summary to file: {}", e.getMessage());
             return Mono.just(ToolResultBlock.text("Failed to update summary: " + e.getMessage()));

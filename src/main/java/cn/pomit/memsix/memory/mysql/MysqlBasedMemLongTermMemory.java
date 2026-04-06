@@ -2,22 +2,18 @@ package cn.pomit.memsix.memory.mysql;
 
 import cn.pomit.memsix.config.MemSixMysqlConfig;
 import cn.pomit.memsix.memory.AbstractMemLongTermMemory;
+import cn.pomit.memsix.message.MemoryMessage;
 import cn.pomit.memsix.message.MemoryRecordCallBack;
 import cn.pomit.memsix.message.MemoryVectorMessage;
 import cn.pomit.memsix.template.AsyncTemplate;
-import cn.pomit.memsix.template.I18nTemplate;
 import cn.pomit.memsix.template.SqlTemplate;
 import cn.pomit.memsix.template.StTemplate;
-import com.alibaba.fastjson2.JSONArray;
-import cn.pomit.memsix.message.MemoryMessage;
 import cn.pomit.memsix.tool.ReadDailyForMysqlTool;
 import cn.pomit.memsix.tool.UpdateDailyForMysqlTool;
 import cn.pomit.memsix.tool.UpdateSummaryForMysqlTool;
-import io.agentscope.core.ReActAgent;
+import com.alibaba.fastjson2.JSONArray;
 import io.agentscope.core.message.Msg;
-import io.agentscope.core.model.GenerateOptions;
-import io.agentscope.core.model.OpenAIChatModel;
-import io.agentscope.core.tool.Toolkit;
+import io.agentscope.core.tool.AgentTool;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -29,8 +25,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapperResultSetExtractor;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -180,101 +174,46 @@ public class MysqlBasedMemLongTermMemory extends AbstractMemLongTermMemory {
     @Override
     public MemoryRecordCallBack record(List<Msg> messages) {
         AsyncTemplate.submitTask(() -> {
-            try {
-                compactAndSwapSummary(messages);
-                compactAndSwapDaily(messages);
-            } catch (Throwable e) {
-                log.error("长期记忆记录失败", e);
-            }
+            log.info("异步执行中，准备压缩和替换记忆");
+            compactAndSwapSummary(messages);
+            compactAndSwapDaily(messages);
+            log.info("异步执行完毕，完成记忆的压缩和替换");
         });
         return new MemoryRecordCallBack();
     }
 
-    private String compactAndSwapDaily(List<Msg> messages) {
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        try {
-            String sysPrompt = StTemplate.render(I18nTemplate.getTemplate(memSixMysqlConfig.getLanguageTag(), "fileDailyCompactTemplate"), Map.of(
-                    "current_time", time
-            ));
-            Toolkit toolkit = new Toolkit();
-            UpdateDailyForMysqlTool updateSummaryTool = new UpdateDailyForMysqlTool(this);
-            ReadDailyForMysqlTool readDailyForFileTool = new ReadDailyForMysqlTool(this);
-            toolkit.registerTool(updateSummaryTool);
-            toolkit.registerTool(readDailyForFileTool);
-            ReActAgent agent = ReActAgent.builder()
-                    .name(workspaceId + "的长期记忆助理")
-                    .sysPrompt(sysPrompt)
-                    .model(OpenAIChatModel.builder()
-                            .apiKey(memSixMysqlConfig.getChatModelConfig().getApiKey())
-                            .baseUrl(memSixMysqlConfig.getChatModelConfig().getBaseUrl())
-                            .endpointPath(memSixMysqlConfig.getChatModelConfig().getEndpointPath())
-                            .generateOptions(GenerateOptions.builder()
-                                    .temperature(memSixMysqlConfig.getChatModelConfig().getTemperature())
-                                    .additionalHeaders(memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
-                                    .build())
-                            .stream(true)
-                            .modelName(memSixMysqlConfig.getChatModelConfig().getModelName())
-                            .build())
-                    .maxIters(10)
-                    .toolkit(toolkit)
-                    .build();
-            Msg response = agent.call(messages).block();
-            return response.getTextContent();
-        } catch (Exception e) {
-            log.error("记忆写数据库失败", e);
-            return "";
+    @Override
+    protected String previousSummaryMemory() throws Exception {
+        Map<String, Object> paramMap = new HashMap<>(Map.of(
+                "summaryTableName", memSixMysqlConfig.getSummaryTableName(),
+                "dailyTableName", memSixMysqlConfig.getDailyTableName(),
+                "workspaceId", workspaceId,
+                "tag", ""
+        ));
+        // 读MySQL存储的主记忆
+        if (memSixMysqlConfig.isUseOneTableMode()) {
+            paramMap.put("tag", "and tag = ''");
         }
+        String sql = StTemplate.render(SqlTemplate.GET_SUMMARY_MEMORY_SQL, paramMap);
+        List<String> previousMemoryList = jdbcTemplate.query(sql, new RowMapperResultSetExtractor<>((rs, rowNum) -> rs.getString("content")));
+        String previousMemory = "";
+        if (previousMemoryList != null && !previousMemoryList.isEmpty()){
+            previousMemory = previousMemoryList.get(0);
+        }
+        return previousMemory;
     }
 
-    private String compactAndSwapSummary(List<Msg> messages){
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        String previousMemory = "";
-        try {
-            Map<String, Object> paramMap = new HashMap<>(Map.of(
-                    "summaryTableName", memSixMysqlConfig.getSummaryTableName(),
-                    "dailyTableName", memSixMysqlConfig.getDailyTableName(),
-                    "workspaceId", workspaceId,
-                    "tag", ""
-            ));
-            // 读MySQL存储的主记忆
-            if (memSixMysqlConfig.isUseOneTableMode()) {
-                paramMap.put("tag", "and tag = ''");
-            }
-            String sql = StTemplate.render(SqlTemplate.GET_SUMMARY_MEMORY_SQL, paramMap);
-            List<String> previousMemoryList = jdbcTemplate.query(sql, new RowMapperResultSetExtractor<>((rs, rowNum) -> rs.getString("content")));
-            if (previousMemoryList != null && !previousMemoryList.isEmpty()){
-                previousMemory = previousMemoryList.get(0);
-            }
-            String sysPrompt = StTemplate.render(I18nTemplate.getTemplate(memSixMysqlConfig.getLanguageTag(), "fileCompactTemplate"), Map.of(
-                    "current_time", time, "previous_memory", previousMemory == null ? "" : previousMemory
-            ));
-            Toolkit toolkit = new Toolkit();
-            // 注册数据库更新工具
-            UpdateSummaryForMysqlTool updateSummaryTool = new UpdateSummaryForMysqlTool(this);
-            toolkit.registerTool(updateSummaryTool);
-            ReActAgent agent = ReActAgent.builder()
-                    .name(workspaceId + "的长期记忆助理")
-                    .sysPrompt(sysPrompt)
-                    .model(OpenAIChatModel.builder()
-                            .apiKey(memSixMysqlConfig.getChatModelConfig().getApiKey())
-                            .baseUrl(memSixMysqlConfig.getChatModelConfig().getBaseUrl())
-                            .endpointPath(memSixMysqlConfig.getChatModelConfig().getEndpointPath())
-                            .generateOptions(GenerateOptions.builder()
-                                    .temperature(memSixMysqlConfig.getChatModelConfig().getTemperature())
-                                    .additionalHeaders(memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixMysqlConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
-                                    .build())
-                            .stream(true)
-                            .modelName(memSixMysqlConfig.getChatModelConfig().getModelName())
-                            .build())
-                    .maxIters(2)
-                    .toolkit(toolkit)
-                    .build();
-            Msg response = agent.call(messages).block();
-            return response.getTextContent();
-        } catch (Exception e) {
-            log.error("记忆写数据库失败", e);
-            return "";
-        }
+    @Override
+    protected List<AgentTool> updateSummaryTools() {
+        UpdateSummaryForMysqlTool updateSummaryTool = new UpdateSummaryForMysqlTool(this);
+        return List.of(updateSummaryTool);
+    }
+
+    @Override
+    protected List<AgentTool> updateDailyTools() {
+        UpdateDailyForMysqlTool updateSummaryTool = new UpdateDailyForMysqlTool(this);
+        ReadDailyForMysqlTool readDailyForFileTool = new ReadDailyForMysqlTool(this);
+        return List.of(updateSummaryTool, readDailyForFileTool);
     }
 
     /**

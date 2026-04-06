@@ -56,6 +56,7 @@ public class ReadDailyForMysqlTool implements AgentTool {
     @Override
     public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
         String date = (String) param.getInput().get("date");
+        log.info("调用ReadDailyForMysqlTool，日期参数: {}", date);
         Map<String, Object> paramMap = new HashMap<>(Map.of(
                 "dailyTableName", memLongTermMemory.getMemSixMysqlConfig().isUseOneTableMode() ? memLongTermMemory.getMemSixMysqlConfig().getSummaryTableName() : memLongTermMemory.getMemSixMysqlConfig().getDailyTableName(),
                 "workspaceId", memLongTermMemory.getWorkspaceId(),

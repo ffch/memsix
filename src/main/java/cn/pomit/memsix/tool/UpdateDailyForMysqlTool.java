@@ -60,6 +60,7 @@ public class UpdateDailyForMysqlTool implements AgentTool {
     public Mono<ToolResultBlock> callAsync(ToolCallParam param) {
         String markdown = (String) param.getInput().get("markdown");
         String date = (String) param.getInput().get("date");
+        log.info("调用UpdateDailyForMysqlTool，日期参数: {}, markdown内容长度: {}", date, markdown != null ? markdown.length() : 0);
         try {
             if (markdown == null || markdown.isBlank()) {
                 log.warn("Received empty markdown content for date: {}", date);

@@ -79,7 +79,7 @@ public class UpdateSummaryForMysqlTool implements AgentTool {
             }
             String sql = StTemplate.render(SqlTemplate.UPDATE_SUMMARY_MEMORY_SQL, paramMap);
             int ret = memLongTermMemory.getJdbcTemplate().update(sql);
-            log.info("Updated summary memory in MySQL, affected rows: {}, sql: {}", ret, sql);
+            log.info("Updated summary memory in MySQL, affected rows: {}", ret);
         } catch (Exception e) {
             log.error("Failed to write summary to file: {}", e.getMessage());
             return Mono.just(ToolResultBlock.text("Failed to update summary: " + e.getMessage()));

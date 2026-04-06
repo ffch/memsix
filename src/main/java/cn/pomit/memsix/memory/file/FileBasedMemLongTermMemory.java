@@ -1,21 +1,16 @@
 package cn.pomit.memsix.memory.file;
 
-import cn.pomit.memsix.memory.AbstractMemLongTermMemory;
-import cn.pomit.memsix.template.I18nTemplate;
-import com.alibaba.fastjson2.JSONObject;
 import cn.pomit.memsix.config.MemSixFileConfig;
+import cn.pomit.memsix.memory.AbstractMemLongTermMemory;
 import cn.pomit.memsix.message.MemoryMessage;
 import cn.pomit.memsix.message.MemoryRecordCallBack;
 import cn.pomit.memsix.template.AsyncTemplate;
-import cn.pomit.memsix.template.StTemplate;
 import cn.pomit.memsix.tool.ReadDailyForFileTool;
 import cn.pomit.memsix.tool.UpdateDailyForFileTool;
 import cn.pomit.memsix.tool.UpdateSummaryForFileTool;
-import io.agentscope.core.ReActAgent;
+import com.alibaba.fastjson2.JSONObject;
 import io.agentscope.core.message.Msg;
-import io.agentscope.core.model.GenerateOptions;
-import io.agentscope.core.model.OpenAIChatModel;
-import io.agentscope.core.tool.Toolkit;
+import io.agentscope.core.tool.AgentTool;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -43,8 +38,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -269,94 +262,35 @@ public class FileBasedMemLongTermMemory extends AbstractMemLongTermMemory {
 
     @Override
     public MemoryRecordCallBack record(List<Msg> messages) {
-        AsyncTemplate.submitTask(() -> {
-            try {
-                compactAndSwapSummary(messages);
-                compactAndSwapDaily(messages);
-            } catch (Throwable e) {
-                log.error("长期记忆记录失败", e);
-            }
+        AsyncTemplate.submitTask(() -> {;
+            compactAndSwapSummary(messages);
+            compactAndSwapDaily(messages);
         });
         return new MemoryRecordCallBack();
     }
 
-    private String compactAndSwapSummary(List<Msg> messages){
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    @Override
+    protected String previousSummaryMemory() throws Exception{
         String previousMemory = "";
-        try {
-            if (Files.exists(mainMemoryFile)) {
-                previousMemory = Files.readString(mainMemoryFile, StandardCharsets.UTF_8);
-            }else{
-                Files.createFile(mainMemoryFile);
-            }
-            String sysPrompt = StTemplate.render(I18nTemplate.getTemplate(memSixFileConfig.getLanguageTag(), "fileCompactTemplate"), Map.of(
-                    "current_time", time, "previous_memory", previousMemory
-            ));
-            Toolkit toolkit = new Toolkit();
-            UpdateSummaryForFileTool updateSummaryTool = new UpdateSummaryForFileTool(this);
-            toolkit.registerTool(updateSummaryTool);
-            ReActAgent agent = ReActAgent.builder()
-                    .name(workspaceId + "的长期记忆助理")
-                    .sysPrompt(sysPrompt)
-                    .model(OpenAIChatModel.builder()
-                            .apiKey(memSixFileConfig.getChatModelConfig().getApiKey())
-                            .baseUrl(memSixFileConfig.getChatModelConfig().getBaseUrl())
-                            .endpointPath(memSixFileConfig.getChatModelConfig().getEndpointPath())
-                            .generateOptions(GenerateOptions.builder()
-                                    .temperature(memSixFileConfig.getChatModelConfig().getTemperature())
-                                    .additionalHeaders(memSixFileConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixFileConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
-                                    .build())
-                            .stream(true)
-                            .modelName(memSixFileConfig.getChatModelConfig().getModelName())
-                            .build())
-                    .maxIters(2)
-                    .toolkit(toolkit)
-                    .build();
-            Msg response = agent.call(messages).block();
-            return response.getTextContent();
-        } catch (Exception e) {
-            log.error("读取主内存文件失败", e);
-            return "";
+        if (Files.exists(mainMemoryFile)) {
+            previousMemory = Files.readString(mainMemoryFile, StandardCharsets.UTF_8);
+        }else{
+            Files.createFile(mainMemoryFile);
         }
+        return previousMemory;
     }
 
-    private String compactAndSwapDaily(List<Msg> messages){
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        try {
-            if (!Files.exists(memoryPath)) {
-                Files.createDirectory(memoryPath);
-            }
-            String sysPrompt = StTemplate.render(I18nTemplate.getTemplate(memSixFileConfig.getLanguageTag(), "fileDailyCompactTemplate"), Map.of(
-                    "current_time", time
-            ));
-            Toolkit toolkit = new Toolkit();
-            UpdateDailyForFileTool updateSummaryTool = new UpdateDailyForFileTool(this);
-            ReadDailyForFileTool readDailyForFileTool = new ReadDailyForFileTool(memoryPath, memSixFileConfig.getLanguageTag());
-            toolkit.registerTool(updateSummaryTool);
-            toolkit.registerTool(readDailyForFileTool);
-            ReActAgent agent = ReActAgent.builder()
-                    .name(workspaceId + "的长期记忆助理")
-                    .sysPrompt(sysPrompt)
-                    .model(OpenAIChatModel.builder()
-                            .apiKey(memSixFileConfig.getChatModelConfig().getApiKey())
-                            .baseUrl(memSixFileConfig.getChatModelConfig().getBaseUrl())
-                            .endpointPath(memSixFileConfig.getChatModelConfig().getEndpointPath())
-                            .generateOptions(GenerateOptions.builder()
-                                    .temperature(memSixFileConfig.getChatModelConfig().getTemperature())
-                                    .additionalHeaders(memSixFileConfig.getChatModelConfig().getAdditionalHeaders() != null ? memSixFileConfig.getChatModelConfig().getAdditionalHeaders() : new HashMap<>())
-                                    .build())
-                            .stream(true)
-                            .modelName(memSixFileConfig.getChatModelConfig().getModelName())
-                            .build())
-                    .maxIters(10)
-                    .toolkit(toolkit)
-                    .build();
-            Msg response = agent.call(messages).block();
-            return response.getTextContent();
-        } catch (Exception e) {
-            log.error("读取主内存文件失败", e);
-            return "";
-        }
+    @Override
+    protected List<AgentTool> updateSummaryTools() {
+        UpdateSummaryForFileTool updateSummaryTool = new UpdateSummaryForFileTool(this);
+        return List.of(updateSummaryTool);
+    }
+
+    @Override
+    protected List<AgentTool> updateDailyTools() {
+        UpdateDailyForFileTool updateSummaryTool = new UpdateDailyForFileTool(this);
+        ReadDailyForFileTool readDailyForFileTool = new ReadDailyForFileTool(memoryPath, memSixFileConfig.getLanguageTag());
+        return List.of(updateSummaryTool, readDailyForFileTool);
     }
 
     @Override
